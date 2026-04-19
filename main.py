@@ -40,7 +40,6 @@ st.markdown("""
 
 # --- 2. ЛОГІКА ОБРОБКИ ДАНИХ ---
 def parse_logs(uploaded_file):
-    """Парсинг логів за допомогою регулярних виразів"""
     log_data = []
     pattern = r'(\w{3}\s+\d{1,2}\s\d{2}:\d{2}:\d{2})\s+\S+\s+sshd\[\d+\]:\s+(Failed|Accepted)\s+password\s+for\s+(\S+)\s+from\s+(\S+)'
     
@@ -65,7 +64,7 @@ def parse_logs(uploaded_file):
         st.error(f"Помилка при обробці файлу: {e}")
         return pd.DataFrame()
 
-# --- 3. БІЧНА ПАНЕЛЬ (SIDEBAR) ---
+# --- 3. БІЧНА ПАНЕЛЬ ---
 with st.sidebar:
     st.image("https://img.icons8.com/fluency/96/shield.png", width=80)
     st.title("Керування")
@@ -100,7 +99,6 @@ if uploaded_file:
 
         with tab_viz:
             st.subheader("Динаміка активності за часом")
-            # Виправлено формат години на 'h'
             df_counts = df.groupby([df['Час'].dt.floor('h'), 'Статус']).size().reset_index(name='Кількість')
             fig = px.area(df_counts, x='Час', y='Кількість', color='Статус',
                          color_discrete_map={'Успішно': '#238636', 'Невдало': '#da3633'},
@@ -112,4 +110,28 @@ if uploaded_file:
             c1, c2 = st.columns(2)
             with c1:
                 st.subheader("Топ-10 підозрілих IP")
-                top_ips = df[df['Ста
+                top_ips = df[df['Статус'] == 'Невдало']['IP-адреса'].value_counts().head(10)
+                st.bar_chart(top_ips, color="#58a6ff")
+            
+            with c2:
+                st.subheader("Атаки на користувачів")
+                top_users = df[df['Статус'] == 'Невдало']['Користувач'].value_counts().head(10)
+                st.table(top_users)
+
+        with tab_raw:
+            st.subheader("Повний перелік записів")
+            search = st.text_input("Пошук за IP або Користувачем")
+            if search:
+                filtered_df = df[df['IP-адреса'].str.contains(search) | df['Користувач'].str.contains(search)]
+                st.dataframe(filtered_df, use_container_width=True)
+            else:
+                st.dataframe(df.head(100), use_container_width=True)
+
+    else:
+        st.warning("Файл завантажено, але не знайдено записів, що відповідають формату SSH.")
+else:
+    st.image("https://img.icons8.com/illustrations/flame/128/security.png", width=150)
+    st.info("Будь ласка, завантажте файл журналу через бічну панель.")
+
+st.markdown("---")
+st.caption("Курсова робота | ХНУВС | 2026")
